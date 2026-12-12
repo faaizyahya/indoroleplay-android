@@ -1,6 +1,8 @@
 .local/
 .gradle/
 **/build/
+**/.cxx/
+**/.externalNativeBuild/
 out/
 tmp/
 generated/
