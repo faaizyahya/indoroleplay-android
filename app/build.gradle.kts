@@ -5,6 +5,18 @@ plugins {
     id("com.android.application")
 }
 
+val engineIntegrationPath = providers.gradleProperty("indoroleplayEngineIntegrationDir").orNull
+    ?: error("Set -PindoroleplayEngineIntegrationDir to the android-integration directory of the pinned engine checkout")
+val engineIntegrationCandidate = File(engineIntegrationPath)
+require(engineIntegrationCandidate.isAbsolute) {
+    "indoroleplayEngineIntegrationDir must be an absolute path for reproducible source resolution"
+}
+val engineIntegrationDir = engineIntegrationCandidate.canonicalFile
+require(File(engineIntegrationDir, "java/id/indoroleplay/android/GameDataManager.java").isFile
+        && File(engineIntegrationDir, "androidTest/id/indoroleplay/android/GameDataManagerSafInstrumentationTest.java").isFile) {
+    "Engine integration checkout is incomplete or has no SAF importer sources/tests: $engineIntegrationDir"
+}
+
 val signingPropertiesFile = rootProject.file(".local/indoroleplay-signing.properties")
 val androidSdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
     ?: error("ANDROID_HOME or ANDROID_SDK_ROOT must identify the installed SDK")
@@ -43,11 +55,9 @@ android {
     sourceSets.getByName("main").java.apply {
         srcDir("../host/runtimebridge")
         srcDir("../host/androidsurface")
-        srcDir("../../indoroleplay-gta-android-engine/android-integration/java")
+        srcDir(File(engineIntegrationDir, "java"))
     }
-    sourceSets.getByName("androidTest").java.srcDir(
-        "../../indoroleplay-gta-android-engine/android-integration/androidTest"
-    )
+    sourceSets.getByName("androidTest").java.srcDir(File(engineIntegrationDir, "androidTest"))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
