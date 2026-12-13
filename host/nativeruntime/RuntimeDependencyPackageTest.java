@@ -106,10 +106,10 @@ public final class RuntimeDependencyPackageTest {
 
     private void unexpectedLibraryIsRejected() throws Exception {
         Path dir = packageDir();
-        writeElf(dir.resolve("libPlaceholder.so"), "libPlaceholder.so", AARCH64, SYSTEM, List.of());
+        writeElf(dir.resolve("libirp_jni_harness.so"), "libirp_jni_harness.so", AARCH64, SYSTEM, List.of());
         var result = RuntimeDependencyPackage.inspect(dir);
-        check(!result.valid() && result.diagnostic().contains("unexpected unvalidated runtime library"),
-                "unvalidated extra .so must not silently enter the APK");
+        check(!result.valid() && result.diagnostic().contains("unexpected unvalidated runtime library: libirp_jni_harness.so"),
+                "instrumentation-only JNI fixtures must never satisfy or enter the production runtime package");
         passed++;
     }
 

@@ -39,6 +39,10 @@ Then opt into packaging with:
 
 The packaging task validates the complete `arm64-v8a` directory before native-library merge: ELF64/AArch64 headers, SONAME, `DT_NEEDED` closure, and the two JNI exports required by the legacy activity. Missing, additional, incompatible, or unresolved libraries fail with a named diagnostic. Without `indoroleplayRuntimeDir`, no native libraries are staged and the application remains in its existing disabled state. A successful package check is not proof of distribution rights, native initialization, Surface behavior, or gameplay readiness. See [the runtime dependency manifest](docs/NATIVE_RUNTIME_DEPENDENCY_MANIFEST.md).
 
+## Android JNI instrumentation harness
+
+Original JNI test fixtures are built for `arm64-v8a` with the installed NDK/CMake and packaged only into `app-debug-androidTest.apk`. They use `irp_*` library names and cannot satisfy production runtime validation. Run the host regression set with `ANDROID_ENGINE_INTEGRATION_DIR` pointing at the pinned checkout's `android-integration` directory, then build `:app:assembleDebugAndroidTest`. See [the JNI harness guide](docs/ANDROID_NATIVE_TEST_HARNESS.md). Instrumentation execution requires a connected Android device; a successful package or test-source compile does not establish device loading or GTA gameplay.
+
 ## Local-only files
 
 Build output, APKs, signing materials, native libraries, OBB archives, and runtime-data directories are excluded by `.gitignore`. Do not commit user game data, proprietary binaries, signing credentials, or generated APKs.
