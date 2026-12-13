@@ -29,6 +29,8 @@ public final class NativeHarnessInstrumentationTest extends ActivityInstrumentat
         super.setUp();
         NativeHarnessJni.load();
         NativeHarnessJni.nativeShutdown();
+        assertEquals("test counters reset only while native state is stopped", 0,
+                NativeHarnessJni.nativeResetForTest());
     }
 
     @Override protected void tearDown() throws Exception {
@@ -124,6 +126,7 @@ public final class NativeHarnessInstrumentationTest extends ActivityInstrumentat
         CountDownLatch replacementSurfaceCreated = new CountDownLatch(1);
         AtomicBoolean replacementSurfaceValid = new AtomicBoolean();
         AtomicReference<GameActivity> firstActivity = new AtomicReference<>(first);
+        AtomicReference<GameActivity> replacementActivity = new AtomicReference<>();
         AtomicReference<SurfaceView> replacementSurface = new AtomicReference<>();
 
         SurfaceView initialSurface = findSurface(first.getWindow().getDecorView());
@@ -137,6 +140,7 @@ public final class NativeHarnessInstrumentationTest extends ActivityInstrumentat
         Application.ActivityLifecycleCallbacks lifecycle = new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(Activity activity, android.os.Bundle state) {
                 if (activity == firstActivity.get()) return;
+                if (activity instanceof GameActivity) replacementActivity.set((GameActivity) activity);
                 SurfaceView view = findSurface(activity.getWindow().getDecorView());
                 if (view == null) return;
                 replacementSurface.set(view);
@@ -173,6 +177,9 @@ public final class NativeHarnessInstrumentationTest extends ActivityInstrumentat
                     NativeHarnessJni.nativeDependencyLoadOrderOk());
         } finally {
             application.unregisterActivityLifecycleCallbacks(lifecycle);
+            GameActivity replacement = replacementActivity.get();
+            if (replacement != null && !replacement.isFinishing())
+                getInstrumentation().runOnMainSync(replacement::finish);
         }
     }
 

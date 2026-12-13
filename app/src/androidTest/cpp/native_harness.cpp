@@ -39,6 +39,13 @@ jint nativeState(JNIEnv*, jclass) { return state.load(); }
 jint nativeInitializeCalls(JNIEnv*, jclass) { return initializeCalls.load(); }
 jint nativeEffectiveShutdownCalls(JNIEnv*, jclass) { return effectiveShutdownCalls.load(); }
 
+jint nativeResetForTest(JNIEnv*, jclass) {
+    if (state.load() != kStateStopped) return kSyntheticInitFailure;
+    initializeCalls.store(0);
+    effectiveShutdownCalls.store(0);
+    return JNI_OK;
+}
+
 jint nativeShutdown(JNIEnv*, jclass) {
     jint previous = state.exchange(kStateStopped);
     if (previous != kStateStopped) effectiveShutdownCalls.fetch_add(1);
@@ -71,6 +78,8 @@ JNINativeMethod methods[] = {
             reinterpret_cast<void*>(nativeInitializeCalls)},
     {const_cast<char*>("nativeEffectiveShutdownCalls"), const_cast<char*>("()I"),
             reinterpret_cast<void*>(nativeEffectiveShutdownCalls)},
+    {const_cast<char*>("nativeResetForTest"), const_cast<char*>("()I"),
+            reinterpret_cast<void*>(nativeResetForTest)},
     {const_cast<char*>("nativeShutdown"), const_cast<char*>("()I"),
             reinterpret_cast<void*>(nativeShutdown)},
     {const_cast<char*>("nativeSendCallback"),

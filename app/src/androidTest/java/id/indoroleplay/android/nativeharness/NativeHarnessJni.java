@@ -18,6 +18,7 @@ public final class NativeHarnessJni {
     public static native int nativeState();
     public static native int nativeInitializeCalls();
     public static native int nativeEffectiveShutdownCalls();
+    public static native int nativeResetForTest();
     public static native int nativeShutdown();
     public static native boolean nativeSendCallback(Callback callback, int eventCode);
 
