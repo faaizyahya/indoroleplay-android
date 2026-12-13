@@ -18,6 +18,27 @@ The validated local baseline is JDK 17, Gradle 9.7.0, Android SDK Platform 37, w
 
 Run the platform-neutral Runtime Bridge contract tests with `host/runtimebridge/test.sh`. The host Surface tests do not emulate Android lifecycle behavior. The SAF instrumentation test requires an Android device or emulator and has only been compile-validated so far.
 
+## Optional local native runtime package
+
+Native libraries are never required by the ordinary debug build and are not stored in Git. If an owner has a lawful, compatible ARM64 package and has separately authorized its use, place exactly these files under an external directory:
+
+```text
+/absolute/path/to/authorized/runtime/arm64-v8a/libGTASA.so
+/absolute/path/to/authorized/runtime/arm64-v8a/libSCAnd.so
+/absolute/path/to/authorized/runtime/arm64-v8a/libOpenAL64.so
+```
+
+Then opt into packaging with:
+
+```sh
+./gradlew --offline \
+  -PindoroleplayEngineIntegrationDir=/absolute/path/to/gtasa-android-matching/android-integration \
+  -PindoroleplayRuntimeDir=/absolute/path/to/authorized/runtime \
+  :app:assembleDebug
+```
+
+The packaging task validates the complete `arm64-v8a` directory before native-library merge: ELF64/AArch64 headers, SONAME, `DT_NEEDED` closure, and the two JNI exports required by the legacy activity. Missing, additional, incompatible, or unresolved libraries fail with a named diagnostic. Without `indoroleplayRuntimeDir`, no native libraries are staged and the application remains in its existing disabled state. A successful package check is not proof of distribution rights, native initialization, Surface behavior, or gameplay readiness. See [the runtime dependency manifest](docs/NATIVE_RUNTIME_DEPENDENCY_MANIFEST.md).
+
 ## Local-only files
 
 Build output, APKs, signing materials, native libraries, OBB archives, and runtime-data directories are excluded by `.gitignore`. Do not commit user game data, proprietary binaries, signing credentials, or generated APKs.

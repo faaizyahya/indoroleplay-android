@@ -8,7 +8,9 @@ import host.runtimebridge.InputFrame;
 import host.runtimebridge.RuntimeAction;
 import host.runtimebridge.RuntimeCapabilities;
 import host.runtimebridge.RuntimeSession;
+import host.nativeruntime.RuntimeLibraryLoadGate;
 
+import java.io.File;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -24,8 +26,12 @@ final class NativeRuntimeJni {
 
     private static final String ENGINE_VERSION = "gtasa-android-matching@3522df15";
     private static final int SUPPORTED_MASK = 0x07; // renderer + left/right analog input paths
+    private static final Object LOAD_LOCK = new Object();
+    private static boolean loadAttempted;
+    private static NativeRuntimeJni loadResult;
 
     private final boolean libraryLoaded;
+    private final String loadDiagnostic;
     private final AtomicReference<NvEventQueueActivity> host = new AtomicReference<>();
     private final AtomicBoolean startConsumed = new AtomicBoolean();
     private final AtomicBoolean nativeStartAttempted = new AtomicBoolean();
@@ -33,21 +39,35 @@ final class NativeRuntimeJni {
     private volatile RuntimeSession activeSession;
     private volatile Callback callback;
 
-    private NativeRuntimeJni(boolean libraryLoaded) { this.libraryLoaded = libraryLoaded; }
+    private NativeRuntimeJni(boolean libraryLoaded, String loadDiagnostic) {
+        this.libraryLoaded = libraryLoaded;
+        this.loadDiagnostic = loadDiagnostic;
+    }
 
-    static NativeRuntimeJni disabled() { return new NativeRuntimeJni(false); }
+    static NativeRuntimeJni disabled() { return new NativeRuntimeJni(false, "native runtime is disabled"); }
 
-    /** Load only after rights and complete game-data verification are independently recorded. */
-    static NativeRuntimeJni loadAuthorized(String libraryName, boolean rightsAuthorized,
-                                          boolean verifiedDataReady) {
-        if (!rightsAuthorized || !verifiedDataReady || libraryName == null
-                || !libraryName.matches("[A-Za-z0-9_]+"))
-            return disabled();
-        try {
-            System.loadLibrary(libraryName);
-            return new NativeRuntimeJni(true);
-        } catch (LinkageError | SecurityException unavailable) {
-            return disabled();
+    String loadDiagnostic() { return loadDiagnostic; }
+
+    /**
+     * Load the validated packaged ARM64 dependency closure exactly once. This does not initialize
+     * the engine, declare gameplay ready, or enable PLAY; coordinator lifecycle events remain the
+     * only readiness authority.
+     */
+    static NativeRuntimeJni loadAuthorized(File nativeLibraryDirectory, boolean rightsAuthorized,
+                                           boolean verifiedDataReady) {
+        if (!rightsAuthorized) return new NativeRuntimeJni(false, "runtime use rights are not authorized");
+        if (!verifiedDataReady) return new NativeRuntimeJni(false, "verified game data is not ready");
+        synchronized (LOAD_LOCK) {
+            if (loadAttempted) return loadResult;
+            loadAttempted = true;
+            RuntimeLibraryLoadGate gate = new RuntimeLibraryLoadGate();
+            RuntimeLibraryLoadGate.Outcome result = gate.load(
+                    nativeLibraryDirectory == null ? null : nativeLibraryDirectory.toPath(),
+                    true, true, System::loadLibrary);
+            loadResult = result.librariesLoaded()
+                    ? new NativeRuntimeJni(true, null)
+                    : new NativeRuntimeJni(false, result.diagnostic());
+            return loadResult;
         }
     }
 

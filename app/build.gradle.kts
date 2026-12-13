@@ -17,6 +17,15 @@ require(File(engineIntegrationDir, "java/id/indoroleplay/android/GameDataManager
     "Engine integration checkout is incomplete or has no SAF importer sources/tests: $engineIntegrationDir"
 }
 
+val runtimeRoot = providers.gradleProperty("indoroleplayRuntimeDir").orNull?.let { value ->
+    val candidate = File(value)
+    require(candidate.isAbsolute) {
+        "indoroleplayRuntimeDir must be an absolute path to a runtime package root"
+    }
+    candidate.canonicalFile
+}
+val runtimeAbiDirectory = runtimeRoot?.resolve("arm64-v8a")
+
 val signingPropertiesFile = rootProject.file(".local/indoroleplay-signing.properties")
 val androidSdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
     ?: error("ANDROID_HOME or ANDROID_SDK_ROOT must identify the installed SDK")
@@ -55,7 +64,11 @@ android {
     sourceSets.getByName("main").java.apply {
         srcDir("../host/runtimebridge")
         srcDir("../host/androidsurface")
+        srcDir("../host/nativeruntime")
         srcDir(File(engineIntegrationDir, "java"))
+    }
+    if (runtimeAbiDirectory != null) {
+        sourceSets.getByName("main").jniLibs.srcDir(runtimeAbiDirectory)
     }
     sourceSets.getByName("androidTest").java.srcDir(File(engineIntegrationDir, "androidTest"))
 
@@ -69,8 +82,30 @@ tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
     exclude(
         "**/RuntimeBridgeContractTest.java",
         "**/SurfaceLifetimeRegistryTest.java",
-        "**/SurfaceTeardownControllerTest.java"
+        "**/SurfaceTeardownControllerTest.java",
+        "**/RuntimeDependencyPackageTest.java"
     )
+}
+
+if (runtimeAbiDirectory != null) {
+    val validatorClasses = layout.buildDirectory.dir("runtime-dependency-validator")
+    val compileRuntimeDependencyValidator = tasks.register<JavaCompile>("compileRuntimeDependencyValidator") {
+        source(rootProject.file("host/nativeruntime/RuntimeDependencyPackage.java"))
+        classpath = files()
+        destinationDirectory.set(validatorClasses)
+        options.release.set(17)
+    }
+    val validateRuntimeDependencyPackage = tasks.register<JavaExec>("validateRuntimeDependencyPackage") {
+        dependsOn(compileRuntimeDependencyValidator)
+        classpath = files(validatorClasses)
+        mainClass.set("host.nativeruntime.RuntimeDependencyPackage")
+        args(runtimeAbiDirectory.absolutePath)
+    }
+    tasks.configureEach {
+        if (name.startsWith("merge") && name.endsWith("NativeLibs")) {
+            dependsOn(validateRuntimeDependencyPackage)
+        }
+    }
 }
 
 dependencies {
